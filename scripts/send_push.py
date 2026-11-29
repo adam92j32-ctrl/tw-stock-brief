@@ -1,7 +1,14 @@
 ﻿import json
 import os
+import re
 from urllib.parse import urlparse
 from pywebpush import webpush, WebPushException
+
+def clean_endpoint(raw_ep: str) -> str:
+    s = (raw_ep or "").strip()
+    # 若誤夾帶 [url](url) 格式，優先取括號或中括號內的 https://...
+    m = re.search(r"https://[^\s\]\)\"']+", s)
+    return m.group(0) if m else s
 
 def main():
     sub_raw = (os.environ.get("PUSH_SUBSCRIPTION") or "").strip()
@@ -15,17 +22,15 @@ def main():
     if not subject.startswith("mailto:") and not subject.startswith("https://"):
         subject = f"mailto:{subject}"
 
-    print(f"PUSH_SUBSCRIPTION length: {len(sub_raw)}")
     subscription_info = json.loads(sub_raw)
-    endpoint = (subscription_info.get("endpoint") or "").strip()
-    parsed = urlparse(endpoint)
+    cleaned_endpoint = clean_endpoint(subscription_info.get("endpoint", ""))
+    subscription_info["endpoint"] = cleaned_endpoint
 
-    if parsed.scheme and parsed.netloc:
-        audience = f"{parsed.scheme}://{parsed.netloc}"
-    else:
-        audience = "https://fcm.googleapis.com"
+    parsed = urlparse(cleaned_endpoint)
+    audience = f"{parsed.scheme}://{parsed.netloc}" if (parsed.scheme and parsed.netloc) else "https://fcm.googleapis.com"
 
     print(f"Using VAPID subject: {subject}, aud: {audience}")
+    print(f"Cleaned endpoint prefix: {cleaned_endpoint[:45]}...")
 
     payload = json.dumps({
         "title": os.environ.get("PUSH_TITLE", "台股盤後簡報已更新"),
