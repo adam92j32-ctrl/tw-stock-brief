@@ -168,7 +168,7 @@
   </div>
 
   <script>
-    const VAPID_PUBLIC_KEY = "<VAPID_PUBLIC_KEY>";
+    const VAPID_PUBLIC_KEY = "BPgxKwqXxhnqny2mGA84BNG69UiHKyozO2SwXZfTKsFyx5MYZSxGF-jXrzhadyZhsgrcr7wuAmrhTs9-OS8SYJ0";
 
     let stocksData = [];
     let currentIndex = 0;
@@ -258,7 +258,7 @@
           statusMsgEl.textContent = "此瀏覽器不支援 Web Push 通知。";
           return;
         }
-        if (!VAPID_PUBLIC_KEY || VAPID_PUBLIC_KEY.includes("<VAPID_PUBLIC_KEY>")) {
+        if (!VAPID_PUBLIC_KEY || VAPID_PUBLIC_KEY.includes("BPgxKwqXxhnqny2mGA84BNG69UiHKyozO2SwXZfTKsFyx5MYZSxGF-jXrzhadyZhsgrcr7wuAmrhTs9-OS8SYJ0")) {
           statusMsgEl.textContent = "尚未填入 VAPID_PUBLIC_KEY。";
           return;
         }
@@ -307,3 +307,4 @@
   </script>
 </body>
 </html>
+
