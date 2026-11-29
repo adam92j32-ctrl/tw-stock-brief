@@ -15,9 +15,15 @@ def main():
     if not subject.startswith("mailto:") and not subject.startswith("https://"):
         subject = f"mailto:{subject}"
 
+    print(f"PUSH_SUBSCRIPTION length: {len(sub_raw)}")
     subscription_info = json.loads(sub_raw)
-    parsed = urlparse(subscription_info["endpoint"])
-    audience = f"{parsed.scheme}://{parsed.netloc}"
+    endpoint = (subscription_info.get("endpoint") or "").strip()
+    parsed = urlparse(endpoint)
+
+    if parsed.scheme and parsed.netloc:
+        audience = f"{parsed.scheme}://{parsed.netloc}"
+    else:
+        audience = "https://fcm.googleapis.com"
 
     print(f"Using VAPID subject: {subject}, aud: {audience}")
 
