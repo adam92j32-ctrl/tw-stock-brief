@@ -1,4 +1,5 @@
-import json
+﻿import json
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -19,13 +20,13 @@ TEMPLATE = """【給 AI 的分析指令】
 1. 僅根據我提供的數據與消息推論，若某項資訊標註為「無」或「未更新」，請直接認定沒有事件，絕對不要自行腦補或猜測未提供的消息。
 2. 避免模糊的兩面討好語氣（如「可能漲也可能跌」），請明確給出「關鍵價位」與「觸發條件」。
 3. 報告請控制在 1 分鐘內可讀完的篇幅，依序輸出以下 4 個部分：
-   - **今日波動主因歸因**（依序判斷：受大盤/族群帶動 -> 籌碼異常推動 -> 重大訊息/新聞催化；若無明顯催化劑請直說屬技術面整理）。
-   - **籌碼與量價健康度**（檢查三大法人買賣方向是否與股價/新聞一致，並點出背離或隔日沖/避險等潛在風險）。
-   - **未來 5 日關鍵價位與多空劇本**：
-     - 關鍵支撐價 / 關鍵壓力價
-     - 【偏多劇本】滿足什麼價量或籌碼條件時偏多看待、第一目標區間在哪
-     - 【轉弱劇本】跌破哪個價位或出現什麼訊號時短線轉弱、建議防守位置
-   - **明日開盤觀察重點**（1～2 句話，告訴我明天開盤前 30 分鐘最該盯著看什麼）。
+  - **今日波動主因歸因**（依序判斷：受大盤/族群帶動 -> 籌碼異常推動 -> 重大訊息/新聞催化；若無明顯催化劑請直說屬技術面整理）。
+  - **籌碼與量價健康度**（檢查三大法人買賣方向是否與股價/新聞一致，並點出背離或隔日沖/避險等潛在風險）。
+  - **未來 5 日關鍵價位與多空劇本**：
+    - 關鍵支撐價 / 關鍵壓力價
+    - 【偏多劇本】滿足什麼價量或籌碼條件時偏多看待、第一目標區間在哪
+    - 【轉弱劇本】跌破哪個價位或出現什麼訊號時短線轉弱、建議防守位置
+  - **明日開盤觀察重點**（1～2 句話，告訴我明天開盤前 30 分鐘最該盯著看什麼）。
 
 ==================================================
 【個股盤後數據素材】
@@ -76,7 +77,7 @@ TEMPLATE = """【給 AI 的分析指令】
 
 
 def calc_streak(series: list[float]) -> str:
-    """計算最近幾日連續買超或連續賣超天數（正數代表買超，負數代表賣超）。"""
+    """計算最近幾天連續買超或連續賣超天數（正數代表買超，負數代表賣超）。"""
     if not series:
         return "無"
     last = series[-1]
@@ -94,17 +95,22 @@ def calc_streak(series: list[float]) -> str:
 
 
 def fetch_price_df(stock_id: str, market: str = "TW") -> pd.DataFrame:
-    suffix = ".TW" if market.upper() == "TW" else ".TWO"
-    ticker = yf.Ticker(f"{stock_id}{suffix}")
-    df = ticker.history(period="2mo", auto_adjust=False)
-    if df.empty:
-        raise RuntimeError(f"無法取得 {stock_id}{suffix} 日線資料")
-    df = df.dropna(subset=["Open", "High", "Low", "Close", "Volume"]).copy()
-    return df
+    primary_suffix = ".TW" if market.upper() == "TW" else ".TWO"
+    fallback_suffix = ".TWO" if primary_suffix == ".TW" else ".TW"
+
+    for suffix in (primary_suffix, fallback_suffix):
+        ticker = yf.Ticker(f"{stock_id}{suffix}")
+        df = ticker.history(period="2mo", auto_adjust=False)
+        if not df.empty:
+            df = df.dropna(subset=["Open", "High", "Low", "Close", "Volume"]).copy()
+            if not df.empty:
+                return df
+
+    raise RuntimeError(f"無法取得 {stock_id} (.TW / .TWO) 日線資料")
 
 
 def fetch_institutional_lots(stock_id: str, days: int = 15) -> dict:
-    """從 FinMind 公開接口抓近 N 日三大法人買賣超（單位：張）。失敗時回傳未更新。"""
+    """從 FinMind 公開入口抓取近 N 日三大法人買賣超（單位：張），失敗時回傳未更新。"""
     start_date = (datetime.now() - timedelta(days=days + 10)).strftime("%Y-%m-%d")
     url = "https://api.finmindtrade.com/api/v4/data"
     params = {
@@ -121,7 +127,6 @@ def fetch_institutional_lots(stock_id: str, days: int = 15) -> dict:
             raise ValueError("查無法人資料")
 
         df = pd.DataFrame(rows)
-        # FinMind 單位為「股」，轉為「張」需除以 1000
         df["lots"] = (df["buy"] - df["sell"]) / 1000.0
 
         name_map = {
@@ -290,18 +295,40 @@ def build_stock_brief(stock_id: str, stock_name: str, sector: str, company_backg
 
 
 def main():
-    # 先以 1 檔測試，後續可擴充為清單迴圈
     watchlist = [
         {
-            "stock_id": "2330",
-            "stock_name": "台積電",
-            "sector": "半導體／晶圓代工",
-            "company_background": "全球晶圓代工龍頭，先進製程與先進封裝為核心營收來源",
+            "stock_id": "00692",
+            "stock_name": "富邦公司治理",
+            "sector": "台股 ETF／市值型",
+            "company_background": "追蹤臺灣公司治理100指數，成分股涵蓋台股大型權值與公司治理績優企業",
             "market": "TW",
-        }
+        },
+        {
+            "stock_id": "009816",
+            "stock_name": "台股 ETF (009816)",
+            "sector": "台股 ETF",
+            "company_background": "追蹤台股特定主題或權值成分股之指數股票型基金",
+            "market": "TW",
+        },
+        {
+            "stock_id": "5425",
+            "stock_name": "台半",
+            "sector": "半導體／功率元件",
+            "company_background": "整流二極體與功率半導體大廠，產品應用涵蓋車用電子、工控與消費性電子",
+            "market": "TWO",
+        },
     ]
 
-    items = [build_stock_brief(**item) for item in watchlist]
+    items = []
+    for idx, item in enumerate(watchlist):
+        try:
+            print(f"正在抓取 {item['stock_id']} {item['stock_name']}...")
+            items.append(build_stock_brief(**item))
+        except Exception as e:
+            print(f"[警告] {item['stock_id']} 抓取失敗，已略過：{e}")
+        if idx < len(watchlist) - 1:
+            time.sleep(0.8)
+
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     market_date = items[0]["trade_date"] if items else ""
 
@@ -321,7 +348,7 @@ def main():
         clean_date = market_date.replace("-", "")
         (HISTORY_DIR / f"{clean_date}.json").write_text(json_str, encoding="utf-8")
 
-    print(f"完成產檔：{OUTPUT_LATEST}（交易日：{market_date}）")
+    print(f"完成產出：{OUTPUT_LATEST}（交易日：{market_date}，共 {len(items)} 檔）")
 
 
 if __name__ == "__main__":
