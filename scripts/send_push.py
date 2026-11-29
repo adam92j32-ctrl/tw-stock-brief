@@ -1,5 +1,6 @@
 ﻿import json
 import os
+from urllib.parse import urlparse
 from pywebpush import webpush, WebPushException
 
 def main():
@@ -14,8 +15,11 @@ def main():
     if not subject.startswith("mailto:") and not subject.startswith("https://"):
         subject = f"mailto:{subject}"
 
-    print(f"Using VAPID subject: {subject}")
     subscription_info = json.loads(sub_raw)
+    parsed = urlparse(subscription_info["endpoint"])
+    audience = f"{parsed.scheme}://{parsed.netloc}"
+
+    print(f"Using VAPID subject: {subject}, aud: {audience}")
 
     payload = json.dumps({
         "title": os.environ.get("PUSH_TITLE", "台股盤後簡報已更新"),
@@ -23,7 +27,10 @@ def main():
         "url": os.environ.get("PUSH_URL", "https://adam92j32-ctrl.github.io/tw-stock-brief/"),
     }, ensure_ascii=False)
 
-    vapid_claims = {"sub": subject}
+    vapid_claims = {
+        "sub": subject,
+        "aud": audience,
+    }
 
     try:
         webpush(
