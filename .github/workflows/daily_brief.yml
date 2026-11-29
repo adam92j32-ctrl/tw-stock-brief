@@ -22,7 +22,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install requests yfinance pandas
+        run: pip install requests yfinance pandas pywebpush
 
       - name: Run stock brief generator
         env:
@@ -40,3 +40,10 @@ jobs:
             git commit -m "chore: update daily stock brief ($(date +'%Y-%m-%d %H:%M'))"
             git push
           fi
+
+      - name: Send Chrome Web Push notification
+        env:
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          PUSH_SUBSCRIPTION: ${{ secrets.PUSH_SUBSCRIPTION }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+        run: python scripts/send_push.py
