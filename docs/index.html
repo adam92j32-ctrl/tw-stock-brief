@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
@@ -308,6 +308,36 @@
       return new TextDecoder().decode(bytes);
     }
 
+    async function loadCurrentWorkflowSchedule() {
+      const token = getGhToken();
+      try {
+        const apiUrl = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${WORKFLOW_FILE}?ref=${GH_BRANCH}`;
+        const headers = { "Accept": "application/vnd.github+json" };
+        if (token) {
+          headers["Authorization"] = `Bearer ${token}`;
+        }
+
+        const res = await fetch(apiUrl, { cache: "no-store", headers });
+        if (!res.ok) return;
+
+        const fileJson = await res.json();
+        const content = decodeBase64Utf8(fileJson.content);
+        const match = content.match(/- cron:\s*"(\d+)\s+(\d+)\s+\*\s+\*\s+\*"/m);
+        if (!match) return;
+
+        const utcMinute = Number(match[1]);
+        const utcHour = Number(match[2]);
+        const tstHour = (utcHour + 8) % 24;
+        const hh = String(tstHour).padStart(2, "0");
+        const mm = String(utcMinute).padStart(2, "0");
+
+        schedTimeInputEl.value = `${hh}:${mm}`;
+        updateCronPreview();
+      } catch (_) {
+        // 若暫時無法讀取 API，保留預設顯示值
+      }
+    }
+
     async function updateWorkflowCron(timeStr) {
       const token = getGhToken();
       if (!token) {
@@ -316,6 +346,8 @@
       }
 
       const cronExpr = tstTimeToUtcCron(timeStr);
+      const [cMin, cHour] = cronExpr.split(" ");
+      const utcLabel = `${cHour.padStart(2, "0")}:${cMin.padStart(2, "0")}`;
       schedStatusEl.textContent = `正在更新排程為每日 ${timeStr}（UTC: ${cronExpr}）...`;
 
       const apiUrl = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${WORKFLOW_FILE}?ref=${GH_BRANCH}`;
@@ -332,7 +364,7 @@
       const currentContent = decodeBase64Utf8(fileJson.content);
 
       const updatedContent = currentContent
-        .replace(/# 台灣時間.*$/m, `# 台灣時間 (UTC+8) 每天 ${timeStr} 對應 UTC ${cronExpr.split(" ").slice(0, 2).reverse().join(":")}`)
+        .replace(/# 台灣時間.*$/m, `# 台灣時間 (UTC+8) 每天 ${timeStr} 對應 UTC ${utcLabel}`)
         .replace(/- cron:\s*"[^"]+"/m, `- cron: "${cronExpr}"`);
 
       if (updatedContent === currentContent) {
@@ -544,7 +576,7 @@
     }
     updateCronPreview();
     loadLatestData();
+    loadCurrentWorkflowSchedule();
   </script>
 </body>
 </html>
-
