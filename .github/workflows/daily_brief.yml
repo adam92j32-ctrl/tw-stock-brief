@@ -2,8 +2,8 @@ name: Daily Stock Brief Update
 
 on:
   schedule:
-    # 台灣時間 (UTC+8) 每天 22:03 對應 UTC 14:03
-    - cron: "3 14 * * *"
+    # 台灣時間 (UTC+8) 每天 17:00 對應 UTC 09:00
+    - cron: "0 9 * * *"
   workflow_dispatch:
 
 permissions:
