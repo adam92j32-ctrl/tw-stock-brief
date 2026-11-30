@@ -2,8 +2,8 @@
 
 on:
   schedule:
-    # 台灣時間 (UTC+8) 每天 20:30 對應 UTC 12:30
-    - cron: "30 12 * * *"
+    # 台灣時間 (UTC+8) 每天 20:45 對應 UTC 12:45
+    - cron: "45 12 * * *"
   workflow_dispatch:
 
 permissions:
