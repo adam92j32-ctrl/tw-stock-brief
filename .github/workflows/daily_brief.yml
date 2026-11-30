@@ -2,9 +2,8 @@
 
 on:
   schedule:
-    # 台灣時間週一至週五 17:05 (UTC 09:05) 與 18:30 (UTC 10:30) 雙保險
-    - cron: "5 9 * * 1-5"
-    - cron: "30 10 * * 1-5"
+    # 台灣時間 (UTC+8) 每天 20:30 對應 UTC 12:30
+    - cron: "30 12 * * *"
   workflow_dispatch:
 
 permissions:
